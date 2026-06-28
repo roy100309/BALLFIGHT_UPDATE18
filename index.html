@@ -1,0 +1,2235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ball Fight - Extended Roster</title>
+<style>
+body {
+    margin: 0;
+    background-color: #f5f6fa;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+    overflow: hidden;
+    color: #333;
+    font-family: 'Malgun Gothic', sans-serif;
+}
+#gameContainer {
+    position: relative;
+    text-align: center;
+}
+canvas {
+    border: 4px solid #333;
+    background-color: #ffffff;
+    display: block;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+}
+#menuOverlay {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 600px;
+    height: 700px;
+    background-color: rgba(255, 255, 255, 0.96);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    box-sizing: border-box;
+    padding: 20px;
+}
+h1 {
+    color: #222;
+    margin-bottom: 40px;
+    text-shadow: 0 2px 4px rgba(0,0,0,0.1);
+}
+.selection-box {
+    display: flex;
+    justify-content: space-around;
+    width: 100%;
+    margin-bottom: 30px;
+}
+.team-select {
+    background: #f8f9fa;
+    border: 2px solid #ddd;
+    border-radius: 10px;
+    padding: 15px;
+    width: 45%;
+}
+.team-select.red { border-color: #ff4757; }
+.team-select.blue { border-color: #1e90ff; }
+select {
+    width: 100%;
+    padding: 10px;
+    font-size: 14px;
+    background: #fff;
+    color: #333;
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    margin-top: 10px;
+    cursor: pointer;
+}
+#startBtn {
+    padding: 15px 50px;
+    font-size: 24px;
+    font-weight: bold;
+    color: #fff;
+    background-color: #2ed573;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    box-shadow: 0 4px 15px rgba(46, 213, 115, 0.4);
+    transition: 0.2s;
+}
+#startBtn:hover {
+    background-color: #26af5f;
+    transform: scale(1.05);
+}
+</style>
+</head>
+<body>
+<div id="gameContainer">
+    <canvas id="gameCanvas" width="600" height="700"></canvas>
+    <div id="menuOverlay">
+        <h1>BALL FIGHT</h1>
+        <div class="selection-box">
+            <div class="team-select red">
+                <h3 style="color: #ff4757; margin: 0;">RED TEAM</h3>
+                <select id="redCharSelect">
+                    <option value="boxer">복서 마스터 (시간정지 / 연타 궁극기)</option>
+                    <option value="dash">대시 마스터 (넉백 / 벽충돌 대미지)</option>
+                    <option value="void">보이드 마스터 (블랙홀 / 강력한 추적 궁극기)</option>
+                    <option value="sword">소드 마스터 (대검 장착 / 참격 크기 3배)</option>
+                    <option value="slash">슬래시 마스터 (스킬폭발 / 궁극기 암흑도메인)</option>
+                    <option value="laser">레이저 마스터 (십자가 폭격)</option>
+                    <option value="awaken">어웨이큰 마스터 (진각성 궁극기!)</option>
+                    <option value="time">타임 마스터 (부메랑 / 시간 건너뛰기)</option>
+                    <option value="gravity">중력 마스터 (중력장 / 거대 운석)</option>
+                    <option value="ghost">고스트 마스터 (유도 유령 / 영혼 추출)</option>
+                </select>
+            </div>
+            <div class="team-select blue">
+                <h3 style="color: #1e90ff; margin: 0;">BLUE TEAM</h3>
+                <select id="blueCharSelect">
+                    <option value="boxer">복서 마스터 (시간정지 / 연타 궁극기)</option>
+                    <option value="dash">대시 마스터 (넉백 / 벽충돌 대미지)</option>
+                    <option value="void">보이드 마스터 (블랙홀 / 강력한 추적 궁극기)</option>
+                    <option value="sword">소드 마스터 (대검 장착 / 참격 크기 3배)</option>
+                    <option value="slash">슬래시 마스터 (스킬폭발 / 궁극기 암흑도메인)</option>
+                    <option value="laser">레이저 마스터 (십자가 폭격)</option>
+                    <option value="awaken">어웨이큰 마스터 (진각성 궁극기!)</option>
+                    <option value="time">타임 마스터 (부메랑 / 시간 건너뛰기)</option>
+                    <option value="gravity">중력 마스터 (중력장 / 거대 운석)</option>
+                    <option value="ghost">고스트 마스터 (유도 유령 / 영혼 추출)</option>
+                </select>
+            </div>
+        </div>
+        <button id="startBtn" onclick="startGame()">게임 시작</button>
+    </div>
+</div>
+
+<script>
+// =============== 전역 변수 및 게임 설정 ===============
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const menuOverlay = document.getElementById('menuOverlay');
+const startBtn = document.getElementById('startBtn');
+
+let gameActive = false;
+let isTimeStopped = false;
+let timeStopOwner = null;
+let isGlobalGrayscale = false;
+let balls = [];
+let projectiles = [];
+let blackholes = [];
+let customEffects = [];
+
+const teamColors = { red: '#ff4757', blue: '#1e90ff' };
+let shakeDuration = 0;
+let shakeIntensity = 0;
+let freezeFrames = 0;
+let globalWarningEffectCooldown = 0;
+let freezeCooldownTimer = 0;
+
+const BALL_RADIUS = 45;
+const BASE_SPEED = 7.5;
+const DASH_SPEED = 24;
+
+// =============== 유틸 함수 ===============
+function triggerShake(duration, intensity) {
+    shakeDuration = duration;
+    shakeIntensity = intensity;
+}
+
+// =============== 투사체/이펙트 클래스 ===============
+class BoomerangSphere {
+    constructor(x, y, target, ownerTeam, isMustHit) {
+        this.x = x; this.y = y; 
+        this.startX = x; this.startY = y;
+        this.target = target; this.ownerTeam = ownerTeam;
+        this.isMustHit = isMustHit;
+        this.active = true;
+        
+        // [업데이트] 타임 마스터 궁극기(필중) 시 속도를 비정상적으로 빠르게 상향
+        this.speed = isMustHit ? 45 : 14; 
+        this.damage = 4;
+        this.radius = 20;
+        this.state = 'forward';
+        this.hitTargets = new Set();
+        this.angle = Math.atan2(target.y - y, target.x - x);
+        this.maxTravel = isMustHit ? 1200 : 450;
+        this.distanceTraveled = 0;
+    }
+    update() {
+        if (this.isMustHit && this.target && this.target.hp > 0 && this.state === 'forward') {
+            this.angle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+        }
+        if (this.state === 'forward') {
+            this.x += Math.cos(this.angle) * this.speed;
+            this.y += Math.sin(this.angle) * this.speed;
+            this.distanceTraveled += this.speed;
+            if (this.distanceTraveled >= this.maxTravel || this.x < 0 || this.x > canvas.width || this.y < 0 || this.y > 600) {
+                this.state = 'returning';
+                this.hitTargets.clear(); 
+            }
+        } else {
+            let owner = balls.find(b => b.team === this.ownerTeam);
+            if (!owner || owner.hp <= 0) { this.active = false; return; }
+            let dx = owner.x - this.x; let dy = owner.y - this.y;
+            let dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist < owner.radius + 15) { this.active = false; return; }
+            this.angle = Math.atan2(dy, dx);
+            this.x += Math.cos(this.angle) * this.speed;
+            this.y += Math.sin(this.angle) * this.speed;
+        }
+
+        balls.forEach(ball => {
+            if (ball.hp <= 0 || ball.team === this.ownerTeam) return;
+            if (this.hitTargets.has(ball.team)) return;
+            if (ball.type === 'ghost' && ball.ghostFormTimer > 0) return;
+
+            let dist = Math.sqrt((ball.x - this.x)**2 + (ball.y - this.y)**2);
+            if (dist < ball.radius + this.radius) {
+                if (ball.type === 'boxer' && ball.boxerEvasionTimer > 0) {
+                    ball.triggerTeleportEvasion();
+                } else {
+                    ball.hp = Math.max(0, ball.hp - this.damage);
+                    this.hitTargets.add(ball.team);
+                    triggerShake(5, 4);
+                }
+            }
+        });
+    }
+    draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y);
+        ctx.rotate(this.angle);
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#00cec9';
+        ctx.shadowColor = '#81ecec';
+        ctx.shadowBlur = 15;
+        ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(10, 0, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+class GravitySphere {
+    constructor(x, y, tx, ty, ownerTeam) {
+        this.x = x; this.y = y; this.ownerTeam = ownerTeam;
+        this.radius = 18; this.speed = 8; this.damage = 5;
+        this.active = true;
+        this.angle = Math.atan2(ty - y, tx - x);
+        this.vx = Math.cos(this.angle) * this.speed;
+        this.vy = Math.sin(this.angle) * this.speed;
+    }
+    update() {
+        this.x += this.vx; this.y += this.vy;
+        if (this.x < -50 || this.x > canvas.width + 50 || this.y < -50 || this.y > 650) this.active = false;
+    }
+    draw() {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#8e44ad';
+        ctx.shadowColor = '#9b59b6';
+        ctx.shadowBlur = 15;
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+class Meteor {
+    constructor(target, ownerTeam) {
+        this.ownerTeam = ownerTeam;
+        this.x = canvas.width / 2; this.y = -400; 
+        this.radius = 400; 
+        this.active = true;
+        this.speed = 18;
+        this.damage = 120;
+    }
+    update() {
+        this.y += this.speed;
+        if (this.y > 600 + this.radius * 0.5) {
+            this.explode();
+        }
+    }
+    explode() {
+        this.active = false;
+        balls.forEach(ball => {
+            if (ball.hp <= 0 || ball.team === this.ownerTeam) return;
+            if (ball.type === 'ghost' && ball.ghostFormTimer > 0) return;
+            if (ball.type === 'boxer' && ball.boxerEvasionTimer > 0) {
+                ball.triggerTeleportEvasion();
+            } else {
+                ball.hp = Math.max(0, ball.hp - this.damage);
+            }
+        });
+        triggerShake(40, 30);
+        customEffects.push({type: 'meteorExplosion', life: 45});
+    }
+    draw() {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#e74c3c';
+        ctx.shadowColor = '#c0392b';
+        ctx.shadowBlur = 50;
+        ctx.fill();
+        
+        ctx.fillStyle = '#c0392b';
+        ctx.beginPath(); ctx.arc(this.x - 100, this.y - 50, 40, 0, Math.PI*2); ctx.fill();
+        ctx.beginPath(); ctx.arc(this.x + 150, this.y + 80, 60, 0, Math.PI*2); ctx.fill();
+        ctx.restore();
+    }
+}
+
+class GhostSphere {
+    constructor(x, y, target, ownerTeam) {
+        this.x = x; this.y = y; this.target = target; this.ownerTeam = ownerTeam;
+        this.radius = 16; this.speed = 6.5; this.damage = 4;
+        this.active = true;
+    }
+    update() {
+        if (this.target && this.target.hp > 0) {
+            let angle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+            this.x += Math.cos(angle) * this.speed;
+            this.y += Math.sin(angle) * this.speed;
+        }
+    }
+    draw() {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = 'rgba(236, 240, 241, 0.8)';
+        ctx.shadowColor = '#bdc3c7';
+        ctx.shadowBlur = 20;
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+class NormalRedBall {
+    constructor(x, y, tx, ty, ownerTeam) {
+        this.x = x;
+        this.y = y;
+        this.radius = BALL_RADIUS / 2;
+        this.speed = 9; 
+        this.ownerTeam = ownerTeam;
+        this.damage = 1.5; 
+        this.active = true;
+        const angle = Math.atan2(ty - y, tx - x);
+        this.vx = Math.cos(angle) * this.speed; 
+        this.vy = Math.sin(angle) * this.speed;
+    }
+    update() {
+        this.x += this.vx; 
+        this.y += this.vy;
+        if (this.x < -50 || this.x > canvas.width + 50 || this.y < -50 || this.y > 650) this.active = false;
+    }
+    draw() {
+        ctx.save(); 
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#ff3333'; 
+        ctx.shadowColor = 'rgba(255,51,51,0.5)'; 
+        ctx.shadowBlur = 10; 
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+class AwakenOrb {
+    constructor(x, y, ownerTeam) {
+        this.x = x;
+        this.y = y; 
+        this.ownerTeam = ownerTeam;
+        this.radius = BALL_RADIUS * 0.8;
+        this.speed = BASE_SPEED * 6;
+        this.active = true;
+        this.life = 240;
+        this.damage = 6;
+        const angle = Math.random() * Math.PI * 2;
+        this.vx = Math.cos(angle) * this.speed;
+        this.vy = Math.sin(angle) * this.speed;
+    }
+    update() {
+        this.life--;
+        if (this.life <= 0) this.active = false;
+        if (!isTimeStopped || (timeStopOwner && this.ownerTeam === timeStopOwner.team)) {
+            this.x += this.vx;
+            this.y += this.vy;
+            if (this.x - this.radius < 0 || this.x + this.radius > canvas.width) this.vx *= -1;
+            if (this.y - this.radius < 0 || this.y + this.radius > 600) this.vy *= -1;
+        }
+    }
+    draw() {
+        ctx.save(); 
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = this.ownerTeam === 'red' ? '#ff7f50' : '#00bfff';
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 15; 
+        ctx.fill(); 
+        ctx.restore();
+    }
+}
+
+class NormalLaser {
+    constructor(x, y, tx, ty, ownerTeam, isBigSkill = false) {
+        this.x = x;
+        this.y = y; 
+        this.ownerTeam = ownerTeam;
+        this.damage = isBigSkill ? 3.75 : 5; 
+        this.isBigSkill = isBigSkill; 
+        this.active = true;
+        this.life = isBigSkill ? 16 : 10;
+        const angle = Math.atan2(ty - y, tx - x);
+        this.endX = x + Math.cos(angle) * 1000;
+        this.endY = y + Math.sin(angle) * 1000;
+        const hitWidth = isBigSkill ? 24 : 6;
+        
+        balls.forEach(ball => {
+            if (ball.hp <= 0 || ball.team === this.ownerTeam) return;
+            if (ball.type === 'ghost' && ball.ghostFormTimer > 0) return;
+            if (ball.type === 'boxer' && ball.boxerEvasionTimer > 0) { 
+                ball.triggerTeleportEvasion(); 
+                return; 
+            }
+            const A = -(this.endY - this.y);
+            const B = (this.endX - this.x);
+            const C = (this.endY - this.y) * this.x - (this.endX - this.x) * this.y;
+            const dist = Math.abs(A * ball.x + B * ball.y + C) / Math.sqrt(A * A + B * B);
+            const dot = (ball.x - this.x) * (this.endX - this.x) + (ball.y - this.y) * (this.endY - this.y);
+            if (dist < ball.radius + hitWidth && dot > 0) {
+                ball.hp = Math.max(0, ball.hp - this.damage);
+                triggerShake(isBigSkill ? 14 : 5, isBigSkill ? 10 : 4);
+            }
+        });
+    }
+    update() { 
+        this.life--; 
+        if (this.life <= 0) this.active = false;
+    }
+    draw() {
+        ctx.save(); 
+        ctx.strokeStyle = this.isBigSkill ? '#ff3838' : '#fffc45';
+        ctx.lineWidth = this.life * (this.isBigSkill ? 2.5 : 0.8);
+        ctx.shadowColor = ctx.strokeStyle; 
+        ctx.shadowBlur = this.isBigSkill ? 25 : 10;
+        ctx.beginPath();
+        ctx.moveTo(this.x, this.y); 
+        ctx.lineTo(this.endX, this.endY); 
+        ctx.stroke(); 
+        ctx.restore();
+    }
+}
+
+class ChargingThickLaser {
+    constructor(x, y, ownerTeam, creatorBall) {
+        this.ownerTeam = ownerTeam;
+        this.creatorBall = creatorBall;
+        this.active = true;
+        this.chargeTimer = 120; 
+        this.fireTimer = 180;
+        this.damagePerFrame = 5 / 60; 
+    }
+    update() {
+        const enemy = balls.find(b => b.team !== this.ownerTeam);
+        this.x = this.creatorBall.x; 
+        this.y = this.creatorBall.y;
+        if (enemy) this.angle = Math.atan2(enemy.y - this.y, enemy.x - this.x);
+        
+        if (this.chargeTimer > 0) { 
+            this.chargeTimer--;
+        } else if (this.fireTimer > 0) {
+            this.fireTimer--;
+            if (enemy && enemy.hp > 0) {
+                if (enemy.type === 'ghost' && enemy.ghostFormTimer > 0) return;
+                if (enemy.type === 'boxer' && enemy.boxerEvasionTimer > 0) { 
+                    enemy.triggerTeleportEvasion();
+                } else {
+                    const endX = this.x + Math.cos(this.angle) * 1000;
+                    const endY = this.y + Math.sin(this.angle) * 1000;
+                    const hitWidth = 40;
+                    const A = -(endY - this.y);
+                    const B = (endX - this.x);
+                    const C = (endY - this.y) * this.x - (endX - this.x) * this.y;
+                    const dist = Math.abs(A * enemy.x + B * enemy.y + C) / Math.sqrt(A*A + B*B);
+                    const dot = (enemy.x - this.x) * (endX - this.x) + (enemy.y - this.y) * (endY - this.y);
+                    
+                    if (dist < enemy.radius + hitWidth && dot > 0) {
+                        enemy.hp = Math.max(0, enemy.hp - this.damagePerFrame);
+                        if (this.fireTimer % 10 === 0) triggerShake(3, 2);
+                    }
+                }
+            }
+        } else { 
+            this.active = false;
+        }
+    }
+    draw() {
+        ctx.save();
+        const endX = this.x + Math.cos(this.angle) * 1000; 
+        const endY = this.y + Math.sin(this.angle) * 1000;
+        if (this.chargeTimer > 0) {
+            ctx.strokeStyle = `rgba(255, 56, 56, ${0.3 + Math.random() * 0.5})`;
+            ctx.lineWidth = 10 + Math.random() * 10;
+            ctx.beginPath(); 
+            ctx.moveTo(this.x, this.y); 
+            ctx.lineTo(endX, endY); 
+            ctx.stroke();
+            
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, 30 - (this.chargeTimer/120)*20, 0, Math.PI*2);
+            ctx.fillStyle = '#ff3838'; 
+            ctx.fill();
+        } else {
+            ctx.strokeStyle = '#ff3838';
+            ctx.lineWidth = 50 + Math.random() * 10;
+            ctx.shadowColor = '#ff0000'; 
+            ctx.shadowBlur = 30;
+            ctx.beginPath(); 
+            ctx.moveTo(this.x, this.y); 
+            ctx.lineTo(endX, endY); 
+            ctx.stroke();
+            
+            ctx.strokeStyle = '#ffffff'; 
+            ctx.lineWidth = 20; 
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+}
+
+class CrossLaserUlt {
+    constructor(ownerTeam, creatorBall) {
+        this.ownerTeam = ownerTeam;
+        this.creatorBall = creatorBall;
+        this.x = 300; 
+        this.y = 300; 
+        this.active = true;
+        this.life = 360; 
+        this.angle = 0;
+        this.rotationSpeed = (6 * 2 * Math.PI) / 360; 
+        this.damage = 5;
+        this.hitCooldowns = new Map();
+    }
+    update() {
+        this.life--;
+        if (this.life <= 0) { 
+            this.active = false; 
+            if (this.creatorBall) this.creatorBall.laserUltActive = false; 
+            return;
+        }
+        this.angle += this.rotationSpeed;
+        for (let [ball, cd] of this.hitCooldowns.entries()) { 
+            if (cd > 0) this.hitCooldowns.set(ball, cd - 1);
+        }
+        balls.forEach(ball => {
+            if (ball.hp <= 0 || ball.team === this.ownerTeam) return;
+            if (ball.type === 'ghost' && ball.ghostFormTimer > 0) return;
+            if (ball.type === 'boxer' && ball.boxerEvasionTimer > 0) { 
+                ball.triggerTeleportEvasion(); 
+                return; 
+            }
+            const hitWidth = 30;
+            const checkLineHit = (lineAngle) => {
+                const endX = this.x + Math.cos(lineAngle) * 1000; 
+                const endY = this.y + Math.sin(lineAngle) * 1000;
+                const A = -(endY - this.y);
+                const B = (endX - this.x);
+                const C = (endY - this.y) * this.x - (endX - this.x) * this.y;
+                const dist = Math.abs(A * ball.x + B * ball.y + C) / Math.sqrt(A*A + B*B);
+                return dist < ball.radius + hitWidth;
+            };
+            if (checkLineHit(this.angle) || checkLineHit(this.angle + Math.PI/2)) {
+                if (!this.hitCooldowns.has(ball) || this.hitCooldowns.get(ball) <= 0) {
+                    ball.hp = Math.max(0, ball.hp - this.damage);
+                    triggerShake(15, 10);
+                    this.hitCooldowns.set(ball, 30);
+                }
+            }
+        });
+    }
+    draw() {
+        ctx.save(); 
+        ctx.translate(this.x, this.y); 
+        ctx.rotate(this.angle);
+        ctx.shadowColor = '#ff00ff';
+        ctx.shadowBlur = 40;
+        ctx.strokeStyle = '#ff00ff'; 
+        ctx.lineWidth = 40;
+        ctx.beginPath();
+        ctx.moveTo(-1000, 0); 
+        ctx.lineTo(1000, 0); 
+        ctx.moveTo(0, -1000); 
+        ctx.lineTo(0, 1000); 
+        ctx.stroke();
+        
+        ctx.strokeStyle = '#ffffff'; 
+        ctx.lineWidth = 15; 
+        ctx.stroke();
+        ctx.restore();
+    }
+}
+
+class FlyingSwordWave {
+    constructor(x, y, tx, ty, ownerTeam) {
+        this.x = x;
+        this.y = y;
+        this.ownerTeam = ownerTeam; 
+        this.radius = 135;
+        this.speed = 10; 
+        this.damage = 10; 
+        this.active = true;
+        this.angle = Math.atan2(ty - y, tx - x);
+        this.vx = Math.cos(this.angle) * this.speed; 
+        this.vy = Math.sin(this.angle) * this.speed;
+    }
+    update() {
+        this.x += this.vx; 
+        this.y += this.vy;
+        if (this.x < -200 || this.x > canvas.width + 200 || this.y < -200 || this.y > 800) this.active = false;
+    }
+    draw() {
+        ctx.save(); 
+        ctx.translate(this.x, this.y); 
+        ctx.rotate(this.angle);
+        ctx.beginPath();
+        ctx.arc(0, 0, this.radius, -Math.PI/2, Math.PI/2, false);
+        ctx.quadraticCurveTo(-45, 0, 0, -this.radius);
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.75)'; 
+        ctx.shadowColor = '#00ffff';
+        ctx.shadowBlur = 35; 
+        ctx.fill(); 
+        ctx.restore();
+    }
+}
+
+class FlameArrow {
+    constructor(startX, startY, targetX, targetY, ownerTeam) {
+        this.x = startX;
+        this.y = startY; 
+        this.ownerTeam = ownerTeam; 
+        this.active = true;
+        this.speed = 7; 
+        this.damage = 10;
+        this.isFired = false;
+        this.chargeTimer = 120;
+        this.angle = Math.atan2(targetY - startY, targetX - startX);
+    }
+    explode() {
+        this.active = false;
+        balls.forEach(ball => {
+            if (ball.hp <= 0 || ball.team === this.ownerTeam) return;
+            if (ball.type === 'ghost' && ball.ghostFormTimer > 0) return;
+            if (ball.type === 'boxer' && ball.boxerEvasionTimer > 0) { 
+                ball.triggerTeleportEvasion(); 
+                return; 
+            }
+            const dist = Math.sqrt((ball.x - this.x)**2 + (ball.y - this.y)**2);
+            if (dist < ball.radius + 270) { 
+                ball.hp = Math.max(0, ball.hp - this.damage); 
+            }
+        });
+        customEffects.push({ type: 'flameExplode', x: this.x, y: this.y, life: 30 });
+        triggerShake(18, 14);
+    }
+    update() {
+        if (!this.isFired) {
+            this.chargeTimer--;
+            const creator = balls.find(b => b.team === this.ownerTeam);
+            if (creator) { 
+                this.x = creator.x; 
+                this.y = creator.y;
+            }
+            if (this.chargeTimer <= 0) {
+                this.isFired = true;
+                const enemy = balls.find(b => b.team !== this.ownerTeam);
+                if (enemy) this.angle = Math.atan2(enemy.y - this.y, enemy.x - this.x);
+            }
+            return;
+        }
+        this.x += Math.cos(this.angle) * this.speed;
+        this.y += Math.sin(this.angle) * this.speed;
+        let hitEnemy = false;
+        
+        balls.forEach(ball => {
+            if (ball.hp <= 0 || ball.team === this.ownerTeam) return;
+            if (ball.type === 'ghost' && ball.ghostFormTimer > 0) return;
+            const dist = Math.sqrt((ball.x - this.x)**2 + (ball.y - this.y)**2);
+            if (dist < ball.radius + 15) {
+                if (ball.type === 'boxer' && ball.boxerEvasionTimer > 0) { 
+                    ball.triggerTeleportEvasion(); 
+                } else { 
+                    hitEnemy = true; 
+                }
+            }
+        });
+        let hitWall = (this.x <= 0 || this.x >= canvas.width || this.y <= 0 || this.y >= 600);
+        if (hitEnemy || hitWall) { 
+            this.explode(); 
+        }
+    }
+    draw() {
+        ctx.save();
+        ctx.translate(this.x, this.y); 
+        ctx.rotate(this.angle);
+        if (!this.isFired) {
+            ctx.fillStyle = '#ff7f50';
+            ctx.shadowColor = '#ff4500';
+            ctx.shadowBlur = 20;
+            ctx.beginPath(); 
+            ctx.arc(0, 0, 18, 0, Math.PI * 2); 
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#ff4500'; 
+            ctx.shadowColor = '#ff0000';
+            ctx.shadowBlur = 25;
+            ctx.beginPath(); 
+            ctx.moveTo(25, 0); 
+            ctx.lineTo(-15, -12); 
+            ctx.lineTo(-5, 0); 
+            ctx.lineTo(-15, 12);
+            ctx.closePath(); 
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+class BlueBlackHole {
+    constructor(x, y, ownerTeam, creatorBall) {
+        this.x = x;
+        this.y = y; 
+        this.radius = 110;
+        this.duration = 120;
+        this.ownerTeam = ownerTeam; 
+        this.creatorBall = creatorBall; 
+        this.active = true;
+        this.tickCount = 0; 
+        this.tickTimer = 0;
+    }
+    update() {
+        this.duration--;
+        if (this.duration <= 0) this.active = false;
+        this.tickTimer++;
+        
+        balls.forEach(ball => {
+            if (ball.hp <= 0 || ball.team === this.ownerTeam) return;
+            if (ball.type === 'ghost' && ball.ghostFormTimer > 0) return;
+            const dx = this.x - ball.x; 
+            const dy = this.y - ball.y; 
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            
+            if (dist < this.radius + ball.radius) {
+                if (ball.type === 'boxer' && ball.boxerEvasionTimer > 0) { 
+                    ball.triggerTeleportEvasion(); 
+                    return; 
+                }
+                if (dist > 5) { 
+                    ball.x += (dx / dist) * 7.0; 
+                    ball.y += (dy / dist) * 7.0; 
+                    ball.vx *= 0.85; 
+                    ball.vy *= 0.85; 
+                }
+                if (this.tickTimer % 40 === 0 && this.tickCount < 3) {
+                    ball.hp = Math.max(0, ball.hp - 8);
+                    triggerShake(10, 8);
+                }
+            }
+        });
+        if (this.tickTimer % 40 === 0 && this.tickCount < 3) this.tickCount++;
+    }
+    draw() {
+        ctx.save(); 
+        ctx.globalAlpha = 0.65; 
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#1e90ff'; 
+        ctx.shadowColor = '#0000ff'; 
+        ctx.shadowBlur = 35; 
+        ctx.fill(); 
+        ctx.restore();
+    }
+}
+
+class UltimatePurpleBall {
+    constructor(x, y, targetBall, ownerTeam, creatorBall) {
+        this.x = x;
+        this.y = y; 
+        this.target = targetBall;
+        this.ownerTeam = ownerTeam;
+        this.creatorBall = creatorBall;
+        this.radius = 55; 
+        this.speed = 6;
+        this.damage = 250; 
+        this.active = true; 
+        this.animTimer = 60;
+        
+        this.pX1 = x - 120; 
+        this.pY1 = y;
+        this.rX2 = x + 120; 
+        this.rY2 = y;
+        
+        if (this.creatorBall) {
+            this.creatorBall.isChannelingUlt = true;
+            this.creatorBall.vx = 0;
+            this.creatorBall.vy = 0;
+        }
+    }
+    update() {
+        if (this.animTimer > 0) {
+            this.animTimer--;
+            this.pX1 += (this.x - this.pX1) * 0.1;
+            this.rX2 += (this.x - this.rX2) * 0.1;
+            return;
+        }
+        if (!this.target || this.target.hp <= 0) {
+            this.active = false;
+            if (this.creatorBall) this.creatorBall.isChannelingUlt = false;
+            return;
+        }
+        const dx = this.target.x - this.x; 
+        const dy = this.target.y - this.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+        
+        if (dist > 5) { 
+            this.x += (dx / dist) * this.speed;
+            this.y += (dy / dist) * this.speed; 
+        }
+        if (dist < this.radius + this.target.radius) {
+            if (this.target.type === 'ghost' && this.target.ghostFormTimer > 0) return;
+            if (this.target.type === 'boxer' && this.target.boxerEvasionTimer > 0) {
+                this.target.triggerTeleportEvasion();
+            } else {
+                this.target.hp = Math.max(0, this.target.hp - this.damage);
+                freezeFrames = 15; 
+                triggerShake(30, 25);
+            }
+            this.active = false;
+            if (this.creatorBall) this.creatorBall.isChannelingUlt = false;
+        }
+    }
+    draw() {
+        ctx.save();
+        if (this.animTimer > 0) {
+            ctx.beginPath();
+            ctx.arc(this.pX1, this.pY1, 20, 0, Math.PI * 2);
+            ctx.fillStyle = '#1e90ff'; 
+            ctx.fill();
+            
+            ctx.beginPath(); 
+            ctx.arc(this.rX2, this.rY2, 20, 0, Math.PI * 2);
+            ctx.fillStyle = '#ff4757'; 
+            ctx.fill();
+        } else {
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2); 
+            ctx.fillStyle = '#9b5de5';
+            ctx.shadowColor = '#6a0dad'; 
+            ctx.shadowBlur = 35; 
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+}
+
+class EvolvingYellowPunch {
+    constructor(startX, startY, targetBall, isMustHit, customAngle = 0, damage = 3.5, ownerTeam) {
+        this.startX = startX;
+        this.startY = startY;
+        this.x = startX; 
+        this.y = startY;
+        this.target = targetBall; 
+        this.isMustHit = isMustHit;
+        this.damage = damage;
+        this.ownerTeam = ownerTeam;
+        this.active = true; 
+        this.maxLife = 20;
+        this.life = this.maxLife;
+        this.angle = isMustHit ?
+            (Math.atan2(targetBall.y - startY, targetBall.x - startX) + (Math.random() - 0.5) * 1.5) : customAngle;
+        this.hasDealtDamage = false;
+    }
+    update() {
+        this.life--;
+        if (this.life <= 0) { 
+            this.active = false; 
+            return;
+        }
+        let progress = (this.maxLife - this.life) / this.maxLife;
+        this.alpha = Math.min(1, (1 - progress) * 1.5);
+        this.scale = Math.min(4.0, progress * 6.0);
+        
+        let speed = 140 / this.maxLife;
+        
+        if (this.isMustHit && this.target && this.target.hp > 0 && !this.hasDealtDamage) {
+            speed = 35;
+            this.angle = Math.atan2(this.target.y - this.y, this.target.x - this.x);
+            
+            const d = Math.sqrt((this.target.x - this.x)**2 + (this.target.y - this.y)**2);
+            if (d < this.target.radius + 20) {
+                if (this.target.type !== 'ghost' || this.target.ghostFormTimer <= 0) {
+                    this.target.hp = Math.max(0, this.target.hp - this.damage);
+                    triggerShake(5, 4);
+                }
+                this.hasDealtDamage = true; 
+                this.active = false;
+                return;
+            }
+        }
+        
+        this.x += Math.cos(this.angle) * speed;
+        this.y += Math.sin(this.angle) * speed;
+    }
+    draw() {
+        let overrideFilter = false;
+        if (isGlobalGrayscale) {
+            ctx.filter = 'none';
+            overrideFilter = true;
+        }
+        ctx.save();
+        ctx.translate(this.x, this.y); 
+        ctx.rotate(this.angle); 
+        ctx.scale(this.scale, this.scale);
+        ctx.globalAlpha = this.alpha; 
+        ctx.shadowColor = '#f1c40f';
+        ctx.shadowBlur = 25; 
+        ctx.fillStyle = '#f1c40f';
+        
+        ctx.beginPath(); 
+        ctx.moveTo(15, 0); 
+        ctx.lineTo(-10, -12); 
+        ctx.lineTo(-4, -4);
+        ctx.lineTo(-15, -4); 
+        ctx.lineTo(-15, 4);
+        ctx.lineTo(-4, 4);
+        ctx.lineTo(-10, 12); 
+        ctx.closePath(); 
+        ctx.fill();
+        ctx.restore();
+        
+        if (overrideFilter) ctx.filter = 'grayscale(100%)';
+    }
+}
+
+class BoxerExpansionWave {
+    constructor(x, y) { 
+        this.x = x;
+        this.y = y; 
+        this.radius = 10;
+        this.maxRadius = 850; 
+        this.speed = 12; 
+        this.active = true;
+    }
+    update() { 
+        this.radius += this.speed;
+        if (this.radius >= this.maxRadius) this.active = false;
+    }
+    draw() {
+        let overrideFilter = false;
+        if (isGlobalGrayscale) {
+            ctx.filter = 'none';
+            overrideFilter = true;
+        }
+        ctx.save();
+        ctx.lineWidth = 8;
+        ctx.strokeStyle = 'rgba(0,0,0,0.15)';
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2); 
+        ctx.stroke();
+        ctx.restore();
+        
+        if (overrideFilter) ctx.filter = 'grayscale(100%)';
+    }
+}
+
+class SlashDomain {
+    constructor(x, y) { 
+        this.x = x; 
+        this.y = y; 
+        this.radius = 10;
+        this.maxRadius = 850; 
+        this.speed = 15;
+        this.active = true; 
+        this.expanding = true;
+    }
+    update() { 
+        if (this.expanding) { 
+            this.radius += this.speed;
+            if (this.radius >= this.maxRadius) this.expanding = false;
+        } 
+    }
+    draw() { 
+        if (!this.active) return; 
+        ctx.save(); 
+        ctx.beginPath();
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#111111'; 
+        ctx.fill(); 
+        ctx.restore();
+    }
+}
+
+// =============== 구체(Ball) 메인 클래스 ===============
+class Ball {
+    constructor(x, y, color, team, type) {
+        this.x = x;
+        this.y = y; 
+        this.radius = BALL_RADIUS;
+        this.color = color; 
+        this.team = team;
+        this.maxHp = 250; 
+        this.hp = 250;
+        this.type = type;
+        
+        const angle = Math.random() * Math.PI * 2;
+        this.vx = Math.cos(angle) * BASE_SPEED;
+        this.vy = Math.sin(angle) * BASE_SPEED;
+        
+        this.skillTimer = 0; 
+        this.collisionImmuneTimer = 0;
+        this.normalAttackTimer = 0; 
+        this.ultStack = 0;
+        this.isChannelingUlt = false;
+        this.knockbackTimer = 0;
+        this.startX = x; 
+        this.startY = y;
+        this.dashUltActive = false; 
+        this.dashUltStage = 0;
+        this.dashUltTimer = 0;
+        this.dashUltStrikeCount = 0;
+        this.swordHitCooldown = 0;
+        
+        // [업데이트] 공 안움직이는 버그 수정: 특정 타입 전용 타이머들을 모든 공에 일괄 초기화
+        this.gravityPinnedTimer = 0;
+        this.ghostFormTimer = 0;
+        this.soulExtractTimer = 0;
+        this.soulMissingTimer = 0;
+        this.originalType = null;
+        
+        if (this.type === 'boxer') {
+            this.skillCooldown = 8 * 60;
+            this.boxerEvasionTimer = 0;
+            this.boxerUltState = 'READY';
+            this.boxerUltTimer = 0; 
+            this.boxerUltStrikeCount = 0;
+            this.expansionWaveInstance = null;
+            this.wasEnemyInBoxerRange = false;
+        } else if (this.type === 'slash') {
+            this.skillCooldown = 8 * 60;
+            this.slashUltActive = false;
+            this.slashUltTimer = 0; 
+            this.slashUltAttackCount = 0;
+            this.slashDomainInstance = null;
+        } else if (this.type === 'laser') {
+            this.skillCooldown = 8 * 60;
+            this.laserUltActive = false;
+        } else if (this.type === 'sword') {
+            this.skillCooldown = 7 * 60;
+            this.swordAngle = 0; 
+            this.swordSpeed = 0.06;
+            this.swordWidth = 20;
+            this.swordLength = 90; 
+            this.swordDistance = 35;
+        } else if (this.type === 'dash') {
+            this.skillCooldown = 4 * 60;
+            this.isDashing = false;
+        } else if (this.type === 'void') {
+            this.skillCooldown = 7 * 60;
+        } else if (this.type === 'awaken') {
+            this.skillCooldown = 6 * 60;
+            this.awakenState = 'NORMAL';
+            this.awakenAnimTimer = 0;
+        } else if (this.type === 'time') {
+            this.skillCooldown = 6 * 60;
+            this.timeUltActive = false;
+            this.timeUltTimer = 0;
+            this.timeUltShots = 0;
+        } else if (this.type === 'gravity') {
+            this.skillCooldown = 7 * 60;
+        } else if (this.type === 'ghost') {
+            this.skillCooldown = 7 * 60;
+        }
+    }
+    triggerTeleportEvasion() {
+        this.x = Math.max(this.radius + 20, Math.min(canvas.width - this.radius - 20, Math.random() * canvas.width));
+        this.y = Math.max(this.radius + 20, Math.min(600 - this.radius - 20, Math.random() * 600));
+        this.collisionImmuneTimer = 10;
+        customEffects.push({ type: 'imageSlash', x: this.x, y: this.y, angle: 0, life: 8 });
+        triggerShake(4, 3);
+        if (this.type === 'boxer') {
+            this.boxerEvasionTimer = 0;
+        }
+    }
+    draw() {
+        if (this.hp <= 0) return;
+        let overrideFilter = false;
+        if (isGlobalGrayscale && this.type === 'boxer') {
+            ctx.filter = 'none';
+            overrideFilter = true;
+        }
+        
+        if (this.type === 'awaken' && this.awakenState === 'TRANSITION') {
+            if (this.awakenAnimTimer > 60) {
+                let p = (120 - this.awakenAnimTimer) / 60;
+                let fallY = -100 + (this.y + 100) * p;
+                ctx.beginPath();
+                ctx.arc(this.x, fallY, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff'; 
+                ctx.shadowColor = '#ffffff'; 
+                ctx.shadowBlur = 20; 
+                ctx.fill(); 
+                ctx.closePath();
+                
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = this.color; 
+                ctx.fill(); 
+                ctx.closePath();
+            } else {
+                let p = (60 - this.awakenAnimTimer) / 60;
+                let flyX = this.x + p * 500;
+                let flyY = this.y - p * 500;
+                ctx.beginPath();
+                ctx.arc(flyX, flyY, this.radius, 0, Math.PI * 2); 
+                ctx.fillStyle = this.color; 
+                ctx.fill();
+                ctx.closePath();
+                
+                ctx.beginPath(); 
+                ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff'; 
+                ctx.shadowColor = '#ffffff';
+                ctx.shadowBlur = 30; 
+                ctx.fill(); 
+                ctx.closePath();
+            }
+            if (overrideFilter) ctx.filter = 'grayscale(100%)';
+            return;
+        }
+        
+        // 복서 사거리 표시
+        if (this.type === 'boxer') {
+            ctx.save();
+            ctx.strokeStyle = 'rgba(241, 196, 15, 0.3)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 10]);
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius + 80, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+        
+        ctx.save();
+        if (this.ghostFormTimer > 0) ctx.globalAlpha = 0.4;
+
+        ctx.beginPath(); 
+        ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
+        
+        if (this.soulMissingTimer > 0) ctx.fillStyle = '#7f8c8d';
+        else if (freezeFrames > 0) ctx.fillStyle = '#333333';
+        else if (this.type === 'dash' && (this.isDashing || this.dashUltActive)) ctx.fillStyle = '#ff9f43';
+        else if (this.type === 'void') ctx.fillStyle = '#4a148c';
+        else if (this.type === 'slash') ctx.fillStyle = '#22a6b3';
+        else if (this.type === 'time') ctx.fillStyle = '#00cec9';
+        else if (this.type === 'gravity') ctx.fillStyle = '#8e44ad';
+        else if (this.type === 'ghost') ctx.fillStyle = '#bdc3c7';
+        else if (this.type === 'boxer') {
+            ctx.fillStyle = (this.boxerEvasionTimer > 0 && Math.floor(this.boxerEvasionTimer / 4) % 2 === 0) ? '#fff' : '#f1c40f';
+        }
+        else if (this.type === 'awaken' && this.awakenState === 'AWAKENED') {
+            ctx.fillStyle = '#ffffff';
+            ctx.shadowColor = '#ffffff';
+            ctx.shadowBlur = 30;
+        }
+        else if (this.type === 'awaken') ctx.fillStyle = '#9b5de5';
+        else ctx.fillStyle = this.color;
+        
+        ctx.fill();
+        
+        if (this.type === 'awaken' && this.awakenState === 'AWAKENED') { 
+            ctx.strokeStyle = '#f1c40f';
+            ctx.lineWidth = 6; 
+            ctx.stroke();
+        }
+        ctx.closePath();
+        ctx.shadowBlur = 0; 
+        ctx.restore();
+        
+        if (this.type === 'boxer' && this.boxerEvasionTimer > 0) {
+            ctx.strokeStyle = 'rgba(241, 196, 15, 0.6)';
+            ctx.lineWidth = 8; 
+            ctx.beginPath();
+            ctx.arc(this.x, this.y, this.radius + 5, 0, Math.PI * 2); 
+            ctx.stroke();
+        }
+        
+        // 스킬 차징 바
+        const barWidth = 70;
+        const barHeight = 6;
+        const bx = this.x - barWidth / 2;
+        const by = this.y - this.radius - 15;
+        ctx.fillStyle = '#eee'; 
+        ctx.fillRect(bx, by, barWidth, barHeight);
+        ctx.fillStyle = (this.skillTimer >= this.skillCooldown) ? '#ff4757' : '#2ed573';
+        ctx.fillRect(bx, by, barWidth * Math.min(1, this.skillTimer / this.skillCooldown), barHeight);
+        
+        // 소드 드로잉
+        if (this.type === 'sword') {
+            const swordX = this.x + Math.cos(this.swordAngle) * this.swordDistance;
+            const swordY = this.y + Math.sin(this.swordAngle) * this.swordDistance;
+            ctx.save(); 
+            ctx.translate(swordX, swordY); 
+            ctx.rotate(this.swordAngle + Math.PI / 2);
+            ctx.fillStyle = '#d1d8e0';
+            ctx.strokeStyle = '#4b5563'; 
+            ctx.lineWidth = 2;
+            
+            ctx.beginPath(); 
+            ctx.moveTo(0, -this.swordLength);
+            ctx.lineTo(this.swordWidth/2, -this.swordLength+15);
+            ctx.lineTo(this.swordWidth/2, 0); 
+            ctx.lineTo(-this.swordWidth/2, 0); 
+            ctx.lineTo(-this.swordWidth/2, -this.swordLength+15);
+            ctx.closePath(); 
+            ctx.fill(); 
+            ctx.stroke();
+            
+            ctx.fillStyle = '#7f8c8d';
+            ctx.fillRect(-this.swordWidth, -5, this.swordWidth*2, 10);
+            ctx.strokeRect(-this.swordWidth, -5, this.swordWidth*2, 10);
+            
+            ctx.fillStyle = '#2c3e50'; 
+            ctx.fillRect(-6, 5, 12, 25);
+            ctx.strokeRect(-6, 5, 12, 25);
+            
+            ctx.beginPath();
+            ctx.arc(0, 30, 6, 0, Math.PI*2); 
+            ctx.fillStyle = '#f1c40f'; 
+            ctx.fill(); 
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // [업데이트] 타임 마스터 궁극기 '치지직 거리는' 글리치 효과 추가
+        if (this.type === 'time' && this.timeUltActive) {
+            ctx.save();
+            for(let i=0; i<4; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(0, 255, 255, 0.7)' : 'rgba(255, 255, 255, 0.7)';
+                ctx.fillRect(this.x - this.radius + Math.random()*this.radius*2.5 - 10, 
+                             this.y - this.radius + Math.random()*this.radius*2.5 - 10, 
+                             Math.random()*30, Math.random()*8);
+            }
+            ctx.restore();
+        }
+
+        if (overrideFilter) ctx.filter = 'grayscale(100%)';
+    }
+    
+    update() {
+        if (this.hp <= 0) return;
+        if (isTimeStopped && timeStopOwner !== this) return;
+        
+        if (gameActive && !isTimeStopped) {
+            if(!this.history) this.history = [];
+            this.history.push({x: this.x, y: this.y, hp: this.hp});
+            if(this.history.length > 120) this.history.shift();
+        }
+        if (this.collisionImmuneTimer > 0) this.collisionImmuneTimer--;
+        if (this.swordHitCooldown > 0) this.swordHitCooldown--;
+        if (this.knockbackTimer > 0) {
+            this.knockbackTimer--;
+            if (this.knockbackTimer <= 0) this.normalizeSpeed();
+        }
+        if (this.type === 'boxer' && this.boxerEvasionTimer > 0) this.boxerEvasionTimer--;
+        
+        // 고스트 스킬 상태 업데이트
+        if (this.soulMissingTimer > 0) {
+            this.soulMissingTimer--;
+        }
+        if (this.ghostFormTimer > 0) {
+            this.ghostFormTimer--;
+            this.collisionImmuneTimer = 10;
+        }
+        if (this.soulExtractTimer > 0) {
+            this.soulExtractTimer--;
+            if (this.soulExtractTimer <= 0) {
+                this.type = this.originalType;
+                this.originalType = null;
+            }
+        }
+
+        const target = balls.find(b => b !== this);
+        
+        // ==== 궁극기 로직 (복서) ====
+        if (this.type === 'boxer' && this.boxerUltState !== 'READY') {
+            if (!target || target.hp <= 0) { 
+                this.boxerUltState = 'READY';
+                return; 
+            }
+            if (this.boxerUltState === 'EXPANDING') {
+                this.vx = 0;
+                this.vy = 0;
+                if (this.expansionWaveInstance) {
+                    this.expansionWaveInstance.update();
+                    if (!this.expansionWaveInstance.active) this.boxerUltState = 'APPROACHING';
+                } else { 
+                    this.boxerUltState = 'APPROACHING'; 
+                } 
+                return;
+            }
+            if (this.boxerUltState === 'APPROACHING') {
+                if (target.type === 'ghost' && target.ghostFormTimer > 0) return;
+                const dx = target.x - this.x;
+                const dy = target.y - this.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist > 85) { 
+                    this.vx = (dx / dist) * 4.0;
+                    this.vy = (dy / dist) * 4.0;
+                    this.x += this.vx; 
+                    this.y += this.vy; 
+                } else { 
+                    this.boxerUltState = 'PUNCHING';
+                    this.boxerUltTimer = 0; 
+                    this.boxerUltStrikeCount = 0; 
+                } 
+                return;
+            }
+            if (this.boxerUltState === 'PUNCHING') {
+                this.vx = 0;
+                this.vy = 0; 
+                this.boxerUltTimer++;
+                if (this.boxerUltStrikeCount < 18 && this.boxerUltTimer % 8 === 0) {
+                    this.boxerUltStrikeCount++;
+                    projectiles.push(new EvolvingYellowPunch(this.x, this.y, target, true, 0, 6.0, this.team));
+                }
+                if (this.boxerUltStrikeCount >= 18) {
+                    const escapeAngle = Math.atan2(target.y - this.y, target.x - this.x);
+                    target.x = this.x + Math.cos(escapeAngle) * (this.radius + target.radius + 20);
+                    target.y = this.y + Math.sin(escapeAngle) * (this.radius + target.radius + 20);
+                    target.vx = Math.cos(escapeAngle) * BASE_SPEED;
+                    target.vy = Math.sin(escapeAngle) * BASE_SPEED;
+                    this.vx = -Math.cos(escapeAngle) * BASE_SPEED; 
+                    this.vy = -Math.sin(escapeAngle) * BASE_SPEED;
+                    this.collisionImmuneTimer = 30;
+                    target.collisionImmuneTimer = 30;
+                    this.boxerUltState = 'READY'; 
+                    isTimeStopped = false; 
+                    timeStopOwner = null;
+                    this.normalizeSpeed(); 
+                    target.normalizeSpeed();
+                } 
+                return;
+            }
+        }
+        
+        // ==== 궁극기 로직 (슬래시) ====
+        if (this.type === 'slash' && this.slashUltActive) {
+            if (this.slashDomainInstance) {
+                this.slashDomainInstance.update();
+                if (!this.slashDomainInstance.expanding && isTimeStopped && timeStopOwner === this) { 
+                    isTimeStopped = false; 
+                    timeStopOwner = null;
+                }
+            }
+            this.slashUltTimer--;
+            if (this.slashUltTimer <= 0 || !target || target.hp <= 0) {
+                this.slashUltActive = false;
+                if (this.slashDomainInstance) this.slashDomainInstance.active = false;
+                if (isTimeStopped && timeStopOwner === this) { 
+                    isTimeStopped = false; 
+                    timeStopOwner = null;
+                }
+            }
+            if (this.slashUltActive) {
+                for (let i = 0; i < 3; i++) {
+                    let rx = Math.random() * canvas.width;
+                    let ry = Math.random() * 600;
+                    let rang = Math.random() * Math.PI * 2;
+                    customEffects.push({ type: 'imageSlash', x: rx, y: ry, angle: rang, life: 8 + Math.random() * 6 });
+                }
+                if (target && target.hp > 0) {
+                    if (target.type === 'ghost' && target.ghostFormTimer > 0) {} 
+                    else if (target.type === 'boxer' && target.boxerEvasionTimer > 0) {
+                        if (this.slashUltTimer % 20 === 0) target.triggerTeleportEvasion();
+                    } else {
+                        target.hp = Math.max(0, target.hp - 0.25);
+                        if (this.slashUltTimer % 5 === 0) {
+                            triggerShake(3, 2);
+                            customEffects.push({ type: 'imageSlash', x: target.x + (Math.random()-0.5)*60, y: target.y + (Math.random()-0.5)*60, angle: Math.random() * Math.PI * 2, life: 10 });
+                        }
+                    }
+                }
+            }
+        }
+        
+        // ==== 궁극기 로직 (대시) ====
+        if (this.type === 'dash' && this.dashUltActive) {
+            if (!target || target.hp <= 0) { 
+                this.dashUltActive = false; 
+                this.normalizeSpeed(); 
+                return;
+            }
+            this.dashUltTimer++;
+            if (this.dashUltStage === 0) {
+                const dx = target.x - this.x;
+                const dy = target.y - this.y;
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist > 15) { 
+                    this.vx = (dx / dist) * 28;
+                    this.vy = (dy / dist) * 28;
+                    this.x += this.vx; 
+                    this.y += this.vy;
+                } else {
+                    if (target.type === 'ghost' && target.ghostFormTimer > 0) {}
+                    else if (target.type === 'boxer' && target.boxerEvasionTimer > 0) { 
+                        target.triggerTeleportEvasion();
+                    } else { 
+                        target.hp = Math.max(0, target.hp - 7.5);
+                        triggerShake(10, 8); 
+                    }
+                    this.dashUltStage = 1;
+                    this.dashUltTimer = 0;
+                }
+            } else if (this.dashUltStage === 1) {
+                const dx = this.startX - this.x;
+                const dy = this.startY - this.y; 
+                const dist = Math.sqrt(dx*dx + dy*dy);
+                if (dist > 15 && this.dashUltTimer < 15) { 
+                    this.vx = (dx / dist) * 25;
+                    this.vy = (dy / dist) * 25; 
+                    this.x += this.vx; 
+                    this.y += this.vy;
+                } else {
+                    this.dashUltStrikeCount++;
+                    if (this.dashUltStrikeCount >= 7) { 
+                        this.dashUltActive = false; 
+                        this.normalizeSpeed(); 
+                    } else { 
+                        this.dashUltStage = 0;
+                    }
+                }
+            } 
+            return;
+        }
+        
+        if (this.type === 'dash' && this.isDashing && target && target.hp > 0) {
+            const dx = target.x - this.x;
+            const dy = target.y - this.y; 
+            const dist = Math.sqrt(dx*dx + dy*dy);
+            if (dist !== 0) { 
+                this.vx = (dx / dist) * DASH_SPEED; 
+                this.vy = (dy / dist) * DASH_SPEED;
+            }
+        }
+        
+        if (this.type === 'awaken' && this.awakenState === 'TRANSITION') {
+            this.awakenAnimTimer--;
+            if (this.awakenAnimTimer === 60) { 
+                this.hp = 400; 
+                this.maxHp = 400;
+                triggerShake(20, 15);
+            }
+            if (this.awakenAnimTimer <= 0) {
+                this.awakenState = 'AWAKENED';
+                isTimeStopped = false; 
+                timeStopOwner = null; 
+                this.ultStack = 0;
+                this.speed = BASE_SPEED * 3.5;
+                const angle = Math.random() * Math.PI * 2;
+                this.vx = Math.cos(angle) * this.speed;
+                this.vy = Math.sin(angle) * this.speed;
+            } 
+            return;
+        }
+
+        // ==== 이동 및 벽 충돌 ====
+        if (!this.isChannelingUlt && this.gravityPinnedTimer <= 0) {
+            this.x += this.vx;
+            this.y += this.vy;
+            let hitWall = false;
+            
+            if (this.x - this.radius < 0) { 
+                this.vx *= -1; 
+                this.x = this.radius;
+                hitWall = true; 
+            } else if (this.x + this.radius > canvas.width) { 
+                this.vx *= -1;
+                this.x = canvas.width - this.radius; 
+                hitWall = true; 
+            }
+            if (this.y - this.radius < 0) { 
+                this.vy *= -1;
+                this.y = this.radius; 
+                hitWall = true; 
+            } else if (this.y + this.radius > 600) { 
+                this.vy *= -1;
+                this.y = 600 - this.radius; 
+                hitWall = true; 
+            }
+            
+            if (hitWall && this.knockbackTimer > 0) {
+                this.hp = Math.max(0, this.hp - 1.5);
+                triggerShake(12, 10);
+                this.vx *= 0.8; 
+                this.vy *= 0.8;
+            } else if (!this.knockbackTimer) {
+                this.normalizeSpeed();
+            }
+        } else if (this.gravityPinnedTimer > 0) {
+            this.gravityPinnedTimer--;
+            this.y = 600 - this.radius;
+            this.vx = 0; this.vy = 0;
+            if (this.gravityPinnedTimer % 60 === 0) {
+                this.hp = Math.max(0, this.hp - 3);
+                triggerShake(5, 3);
+            }
+        }
+        
+        // 영혼 추출 당한 대상은 공격불가
+        if (this.soulMissingTimer > 0) return;
+
+        // ==== 스킬 차징 조건 ====
+        let canChargeSkill = true;
+        if (this.type === 'boxer' && this.boxerEvasionTimer > 0) canChargeSkill = false;
+        if (this.type === 'slash' && this.slashUltActive) canChargeSkill = false;
+        if (this.type === 'laser' && this.laserUltActive) canChargeSkill = false;
+        if (this.type === 'dash' && (this.isDashing || this.dashUltActive)) canChargeSkill = false;
+        if (this.type === 'awaken' && this.awakenState !== 'NORMAL') canChargeSkill = false;
+        if (this.type === 'ghost' && this.ghostFormTimer > 0) canChargeSkill = false;
+        
+        if (!isTimeStopped && !this.isChannelingUlt && canChargeSkill) this.skillTimer++;
+        
+        // ==== 평타 / 스킬 / 궁극기 모음 ====
+        if (target && target.hp > 0 && !isTimeStopped) {
+            if (this.type === 'boxer') {
+                const boxerRange = this.radius + 80;
+                const dist = Math.sqrt((target.x - this.x)**2 + (target.y - this.y)**2);
+                const inRange = dist <= boxerRange;
+                
+                this.normalAttackTimer++;
+                if (this.normalAttackTimer >= 60) {
+                    if (inRange) {
+                        projectiles.push(new EvolvingYellowPunch(this.x, this.y, target, true, 0, 3.5, this.team));
+                        this.normalAttackTimer = 0;
+                    }
+                }
+                if (inRange && !this.wasEnemyInBoxerRange) {
+                    projectiles.push(new EvolvingYellowPunch(this.x, this.y, target, true, 0, 3.5, this.team));
+                    this.normalAttackTimer = 0; 
+                }
+                
+                this.wasEnemyInBoxerRange = inRange;
+                
+                if (this.skillTimer >= this.skillCooldown) {
+                    this.skillTimer = 0;
+                    this.ultStack++; 
+                    this.boxerEvasionTimer = 240;
+                    if (this.ultStack >= 4) {
+                        this.ultStack = 0;
+                        isTimeStopped = true; 
+                        timeStopOwner = this;
+                        this.boxerUltState = 'EXPANDING'; 
+                        this.boxerUltTimer = 0;
+                        this.expansionWaveInstance = new BoxerExpansionWave(this.x, this.y);
+                    }
+                }
+            }
+            else if (this.type === 'slash') {
+                this.normalAttackTimer++;
+                if (this.normalAttackTimer >= 180) {
+                    this.normalAttackTimer = 0;
+                    for (let i = 0; i < 3; i++) {
+                        setTimeout(() => {
+                            if (gameActive && target.hp > 0) {
+                                if (target.type === 'ghost' && target.ghostFormTimer > 0) return;
+                                if (target.type === 'boxer' && target.boxerEvasionTimer > 0) { 
+                                    target.triggerTeleportEvasion(); 
+                                } else {
+                                    target.hp = Math.max(0, target.hp - 1.5); 
+                                    triggerShake(5, 3);
+                                    customEffects.push({ type: 'imageSlash', x: target.x, y: target.y, angle: (i * Math.PI / 3) + 0.2, life: 15 });
+                                }
+                            }
+                        }, i * 100);
+                    }
+                }
+                if (this.skillTimer >= this.skillCooldown) {
+                    this.skillTimer = 0;
+                    projectiles.push(new FlameArrow(this.x, this.y, target.x, target.y, this.team));
+                    this.ultStack++;
+                    if (this.ultStack >= 7) {
+                        this.slashDomainInstance = new SlashDomain(this.x, this.y);
+                        isTimeStopped = true; 
+                        timeStopOwner = this;
+                        this.slashUltActive = true;
+                        this.slashUltTimer = 600; 
+                        this.slashUltAttackCount = 0; 
+                        this.ultStack = 0;
+                    }
+                }
+            }
+            else if (this.type === 'laser') {
+                this.normalAttackTimer++;
+                if (this.normalAttackTimer >= 180) {
+                    projectiles.push(new NormalLaser(this.x, this.y, target.x, target.y, this.team, false));
+                    this.normalAttackTimer = 0;
+                }
+                if (this.skillTimer >= this.skillCooldown) {
+                    this.ultStack++;
+                    this.skillTimer = 0;
+                    projectiles.push(new ChargingThickLaser(this.x, this.y, this.team, this));
+                    if (this.ultStack >= 4) {
+                        this.laserUltActive = true;
+                        projectiles.push(new CrossLaserUlt(this.team, this));
+                        this.ultStack = 0; 
+                        freezeFrames = 20;
+                    }
+                }
+            }
+            else if (this.type === 'sword') {
+                this.swordAngle += this.swordSpeed;
+                if (this.swordHitCooldown === 0) {
+                    const swordTipX = this.x + Math.cos(this.swordAngle) * (this.swordDistance + this.swordLength / 2);
+                    const swordTipY = this.y + Math.sin(this.swordAngle) * (this.swordDistance + this.swordLength / 2);
+                    const sDist = Math.sqrt((target.x - swordTipX) ** 2 + (target.y - swordTipY) ** 2);
+                    
+                    if (sDist < target.radius + this.swordLength / 2) {
+                        if (target.type === 'ghost' && target.ghostFormTimer > 0) {}
+                        else if (target.type === 'boxer' && target.boxerEvasionTimer > 0) { 
+                            target.triggerTeleportEvasion();
+                        } else {
+                            target.hp = Math.max(0, target.hp - 4);
+                            this.swordHitCooldown = 30; 
+                            triggerShake(6, 5);
+                            const angle = Math.atan2(target.y - this.y, target.x - this.x);
+                            target.vx = Math.cos(angle) * 15;
+                            target.vy = Math.sin(angle) * 15;
+                            target.knockbackTimer = 30;
+                        }
+                    }
+                }
+                if (this.skillTimer >= this.skillCooldown) {
+                    this.ultStack++;
+                    this.skillTimer = 0;
+                    projectiles.push(new FlyingSwordWave(this.x, this.y, target.x, target.y, this.team));
+                    if (this.ultStack >= 5) {
+                        if (target.type === 'ghost' && target.ghostFormTimer > 0) {}
+                        else if (target.type === 'boxer' && target.boxerEvasionTimer > 0) { 
+                            target.triggerTeleportEvasion();
+                        } else { 
+                            target.hp = Math.max(0, target.hp - 45);
+                        }
+                        customEffects.push({type: 'swordUlt', life: 30});
+                        this.ultStack = 0; 
+                        freezeFrames = 20; 
+                        triggerShake(20, 15);
+                    }
+                }
+            }
+            else if (this.type === 'dash') {
+                if (this.skillTimer >= this.skillCooldown && !this.isDashing && !this.dashUltActive) {
+                    this.isDashing = true;
+                    this.skillTimer = 0;
+                }
+            }
+            else if (this.type === 'void') {
+                this.normalAttackTimer++;
+                if (this.normalAttackTimer >= 240) {
+                    projectiles.push(new NormalRedBall(this.x, this.y, target.x, target.y, this.team));
+                    this.normalAttackTimer = 0;
+                }
+                if (this.skillTimer >= this.skillCooldown) {
+                    const offsetX = (Math.random() - 0.5) * 200;
+                    const offsetY = (Math.random() - 0.5) * 200;
+                    let targetX = Math.max(50, Math.min(canvas.width - 50, target.x + offsetX));
+                    let targetY = Math.max(50, Math.min(600 - 50, target.y + offsetY));
+                    blackholes.push(new BlueBlackHole(targetX, targetY, this.team, this));
+                    this.skillTimer = 0;
+                    this.ultStack++;
+                }
+                if (this.ultStack >= 8) {
+                    projectiles.push(new UltimatePurpleBall(this.x, this.y, target, this.team, this));
+                    this.ultStack = 0;
+                }
+            }
+            else if (this.type === 'awaken') {
+                if (this.awakenState === 'NORMAL') {
+                    if (this.skillTimer >= this.skillCooldown) {
+                        this.skillTimer = 0; 
+                        this.ultStack++;
+                        projectiles.push(new AwakenOrb(this.x, this.y, this.team));
+                        if (this.ultStack >= 5) {
+                            this.awakenState = 'TRANSITION';
+                            this.awakenAnimTimer = 120;
+                            isTimeStopped = true; 
+                            timeStopOwner = this;
+                        }
+                    }
+                }
+            }
+            else if (this.type === 'time') {
+                this.normalAttackTimer++;
+                if (this.normalAttackTimer >= 300) {
+                    projectiles.push(new BoomerangSphere(this.x, this.y, target, this.team, false));
+                    this.normalAttackTimer = 0;
+                }
+                if (this.skillTimer >= this.skillCooldown) {
+                    this.skillTimer = 0;
+                    this.ultStack++;
+                    let simX = target.x; let simY = target.y;
+                    let sVx = target.vx; let sVy = target.vy;
+                    for(let i=0; i<360; i++) {
+                        simX += sVx; simY += sVy;
+                        if (simX < target.radius || simX > canvas.width - target.radius) sVx *= -1;
+                        if (simY < target.radius || simY > 600 - target.radius) sVy *= -1;
+                    }
+                    this.x = simX; this.y = simY;
+                    this.collisionImmuneTimer = 60; 
+                    customEffects.push({type: 'glitch', life: 30});
+                }
+                if (this.ultStack >= 6 && !this.timeUltActive) {
+                    this.timeUltActive = true;
+                    this.timeUltTimer = 300;
+                    this.timeUltShots = 0;
+                    this.ultStack = 0;
+                }
+            }
+            else if (this.type === 'gravity') {
+                this.normalAttackTimer++;
+                if (this.normalAttackTimer >= 240) {
+                    projectiles.push(new GravitySphere(this.x, this.y, target.x, target.y, this.team));
+                    this.normalAttackTimer = 0;
+                }
+                if (this.skillTimer >= this.skillCooldown) {
+                    this.skillTimer = 0;
+                    this.ultStack++;
+                    target.gravityPinnedTimer = 240;
+                    triggerShake(20, 15);
+                    customEffects.push({type: 'gravitySlam', x: target.x, y: 600 - target.radius, life: 30});
+                }
+                if (this.ultStack >= 5) {
+                    this.ultStack = 0;
+                    projectiles.push(new Meteor(target, this.team));
+                }
+            }
+            else if (this.type === 'ghost') {
+                this.normalAttackTimer++;
+                if (this.normalAttackTimer >= 240) {
+                    projectiles.push(new GhostSphere(this.x, this.y, target, this.team));
+                    this.normalAttackTimer = 0;
+                }
+                if (this.skillTimer >= this.skillCooldown) {
+                    this.skillTimer = 0;
+                    this.ultStack++;
+                    this.ghostFormTimer = 300; 
+                }
+                if (this.ultStack >= 5) {
+                    this.ultStack = 0;
+                    customEffects.push({type: 'soulExtract', source: target, dest: this, life: 60});
+                    isTimeStopped = true;
+                    timeStopOwner = this; 
+                }
+            }
+        }
+
+        // [업데이트] 타임 마스터 궁극기 투사체 빠른 연사(주기 단축) 및 가속
+        if (this.type === 'time' && this.timeUltActive) {
+            this.timeUltTimer--;
+            const currentSpeed = Math.sqrt(this.vx*this.vx + this.vy*this.vy);
+            const targetSpeed = BASE_SPEED * 5;
+            if (currentSpeed > 0 && currentSpeed !== targetSpeed) {
+                this.vx = (this.vx / currentSpeed) * targetSpeed;
+                this.vy = (this.vy / currentSpeed) * targetSpeed;
+            }
+            // 발사 주기를 줄여(10프레임마다) 비정상적으로 빠르게 나가도록 설정
+            if (this.timeUltTimer % 10 === 0 && this.timeUltShots < 12) {
+                projectiles.push(new BoomerangSphere(this.x, this.y, target, this.team, true));
+                this.timeUltShots++;
+            }
+            if (this.timeUltTimer <= 0) {
+                this.timeUltActive = false;
+                this.normalizeSpeed();
+            }
+        }
+    }
+    
+    normalizeSpeed() {
+        if (this.type === 'time' && this.timeUltActive) return;
+        if (this.type === 'dash' && (this.isDashing || this.dashUltActive)) return;
+        if (this.type === 'boxer' && this.boxerUltState !== 'READY') return;
+        if (this.type === 'awaken' && this.awakenState === 'AWAKENED') {
+            const currentSpeed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+            const targetSpeed = BASE_SPEED * 3.5;
+            if (currentSpeed !== 0) { 
+                this.vx = (this.vx / currentSpeed) * targetSpeed;
+                this.vy = (this.vy / currentSpeed) * targetSpeed; 
+            }
+            return;
+        }
+        if (this.isChannelingUlt) return; 
+        
+        let currentTargetSpeed = BASE_SPEED;
+        const currentSpeed = Math.sqrt(this.vx * this.vx + this.vy * this.vy);
+        if (currentSpeed !== 0) {
+            this.vx = (this.vx / currentSpeed) * currentTargetSpeed;
+            this.vy = (this.vy / currentSpeed) * currentTargetSpeed;
+        }
+    }
+}
+
+// =============== 물리 충돌 검사 ===============
+function checkCollision(ball1, ball2) {
+    if (ball1.hp <= 0 || ball2.hp <= 0) return;
+    if (ball1.dashUltActive || ball2.dashUltActive || isTimeStopped) return;
+    if (ball1.collisionImmuneTimer > 0 || ball2.collisionImmuneTimer > 0) return;
+    if (ball1.ghostFormTimer > 0 || ball2.ghostFormTimer > 0) return;
+    
+    const dx = ball2.x - ball1.x; 
+    const dy = ball2.y - ball1.y;
+    const distance = Math.sqrt(dx * dx + dy * dy);
+    
+    if (distance < ball1.radius + ball2.radius) {
+        if (ball1.type === 'boxer' && ball1.boxerEvasionTimer > 0) {
+            ball1.triggerTeleportEvasion();
+            if (ball2.type === 'dash' && ball2.isDashing) ball2.isDashing = false;
+            return;
+        }
+        if (ball2.type === 'boxer' && ball2.boxerEvasionTimer > 0) {
+            ball2.triggerTeleportEvasion();
+            if (ball1.type === 'dash' && ball1.isDashing) ball1.isDashing = false;
+            return;
+        }
+        if (ball1.type === 'awaken' && ball1.awakenState === 'AWAKENED') {
+            ball2.hp = Math.max(0, ball2.hp - 10);
+            const angle = Math.atan2(dy, dx);
+            ball2.vx = Math.cos(angle) * 46; 
+            ball2.vy = Math.sin(angle) * 46;
+            ball1.vx = -Math.cos(angle) * BASE_SPEED * 1.5;
+            ball1.vy = -Math.sin(angle) * BASE_SPEED * 1.5;
+            ball2.knockbackTimer = 120; 
+            ball1.collisionImmuneTimer = 15;
+            ball2.collisionImmuneTimer = 15;
+            triggerShake(12, 10); 
+            return;
+        }
+        if (ball2.type === 'awaken' && ball2.awakenState === 'AWAKENED') {
+            ball1.hp = Math.max(0, ball1.hp - 10);
+            const angle = Math.atan2(-dy, -dx);
+            ball1.vx = Math.cos(angle) * 46; 
+            ball1.vy = Math.sin(angle) * 46;
+            ball2.vx = -Math.cos(angle) * BASE_SPEED * 1.5;
+            ball2.vy = -Math.sin(angle) * BASE_SPEED * 1.5;
+            ball1.knockbackTimer = 120; 
+            ball1.collisionImmuneTimer = 15;
+            ball2.collisionImmuneTimer = 15;
+            triggerShake(12, 10); 
+            return;
+        }
+        
+        // 대시 스킬 넉백
+        if (ball1.type === 'dash' && ball1.isDashing) {
+            ball2.hp = Math.max(0, ball2.hp - 15);
+            ball1.isDashing = false; 
+            ball1.ultStack++;
+            const angle = Math.atan2(dy, dx); 
+            ball2.vx = Math.cos(angle) * 22; 
+            ball2.vy = Math.sin(angle) * 22;
+            ball1.vx = -Math.cos(angle) * BASE_SPEED; 
+            ball1.vy = -Math.sin(angle) * BASE_SPEED;
+            ball2.knockbackTimer = 120;
+            if (ball1.ultStack >= 6) { 
+                ball1.dashUltActive = true; 
+                ball1.dashUltStage = 0;
+                ball1.dashUltStrikeCount = 0; 
+                ball1.dashUltTimer = 0;
+                ball1.startX = ball1.x;
+                ball1.startY = ball1.y; 
+                ball1.ultStack = 0; 
+            }
+        } else if (ball2.type === 'dash' && ball2.isDashing) {
+            ball1.hp = Math.max(0, ball1.hp - 15);
+            ball2.isDashing = false; 
+            ball2.ultStack++;
+            const angle = Math.atan2(-dy, -dx); 
+            ball1.vx = Math.cos(angle) * 22; 
+            ball1.vy = Math.sin(angle) * 22;
+            ball2.vx = -Math.cos(angle) * BASE_SPEED; 
+            ball2.vy = -Math.sin(angle) * BASE_SPEED;
+            ball1.knockbackTimer = 120;
+            if (ball2.ultStack >= 6) { 
+                ball2.dashUltActive = true; 
+                ball2.dashUltStage = 0;
+                ball2.dashUltStrikeCount = 0; 
+                ball2.dashUltTimer = 0; 
+                ball2.startX = ball2.x;
+                ball2.startY = ball2.y; 
+                ball2.ultStack = 0; 
+            }
+        } else {
+            const overlap = (ball1.radius + ball2.radius) - distance;
+            const nx = dx / distance; 
+            const ny = dy / distance;
+            ball1.x -= nx * overlap / 2;
+            ball1.y -= ny * overlap / 2;
+            ball2.x += nx * overlap / 2;
+            ball2.y += ny * overlap / 2;
+            
+            const kx = ball1.vx - ball2.vx; 
+            const ky = ball1.vy - ball2.vy;
+            const p = nx * kx + ny * ky;
+            ball1.vx -= p * nx; 
+            ball1.vy -= p * ny;
+            ball2.vx += p * nx; 
+            ball2.vy += p * ny;
+        }
+        
+        ball1.collisionImmuneTimer = 15;
+        ball2.collisionImmuneTimer = 15;
+        
+        if (freezeCooldownTimer <= 0) { 
+            freezeFrames = 8; 
+            triggerShake(10, 8); 
+            freezeCooldownTimer = 120;
+        }
+        if (!ball1.knockbackTimer) ball1.normalizeSpeed();
+        if (!ball2.knockbackTimer) ball2.normalizeSpeed();
+    }
+}
+
+function checkProjectileCollisions() {
+    projectiles.forEach(p => {
+        if (!p.active) return;
+        if (p instanceof EvolvingYellowPunch || p instanceof FlameArrow || p instanceof NormalLaser || p instanceof ChargingThickLaser || p instanceof CrossLaserUlt || p instanceof UltimatePurpleBall || p instanceof BoomerangSphere || p instanceof Meteor) return;
+        
+        balls.forEach(ball => {
+            if (ball.hp <= 0 || ball.team === p.ownerTeam) return;
+            if (ball.type === 'ghost' && ball.ghostFormTimer > 0) return;
+            if (ball.type === 'boxer' && ball.boxerEvasionTimer > 0) { 
+                ball.triggerTeleportEvasion(); 
+                p.active = false; 
+                return; 
+            }
+            const dist = Math.sqrt((ball.x - p.x)**2 + (ball.y - p.y)**2);
+            let hitRadius = p.radius || 15;
+            
+            if (dist < ball.radius + hitRadius) {
+                let finalDmg = p.damage;
+                ball.hp = Math.max(0, ball.hp - finalDmg);
+                p.active = false; 
+                triggerShake(10, 7);
+                
+                if (p instanceof AwakenOrb) {
+                    p.active = true;
+                    const angle = Math.atan2(p.y - ball.y, p.x - ball.x);
+                    p.vx = Math.cos(angle) * p.speed; 
+                    p.vy = Math.sin(angle) * p.speed;
+                }
+            }
+        });
+    });
+    projectiles = projectiles.filter(p => p.active);
+}
+
+// =============== 게임 루프 및 UI ===============
+function drawUI() {
+    ctx.strokeStyle = '#ddd';
+    ctx.lineWidth = 2; 
+    ctx.beginPath();
+    ctx.moveTo(0, 600); 
+    ctx.lineTo(canvas.width, 600); 
+    ctx.stroke();
+    
+    const getReqUlt = (type) => {
+        if (type === 'gravity' || type === 'ghost' || type === 'awaken' || type === 'sword') return 5;
+        if (type === 'time') return 6;
+        if (type === 'void') return 8; 
+        if (type === 'slash') return 7;
+        return 4;
+    };
+    
+    const redBall = balls.find(b => b.team === 'red');
+    const blueBall = balls.find(b => b.team === 'blue');
+    
+    if(redBall) {
+        ctx.fillStyle = '#222';
+        ctx.font = 'bold 16px sans-serif'; 
+        ctx.textAlign = 'left';
+        ctx.fillText(`RED [${redBall.type.toUpperCase()}] HP: ${redBall.hp.toFixed(1)}`, 30, 625);
+        
+        ctx.fillStyle = '#eee';
+        ctx.fillRect(30, 635, 220, 18);
+        ctx.fillStyle = teamColors.red;
+        ctx.fillRect(30, 635, (redBall.hp / redBall.maxHp) * 220, 18);
+        
+        const redReq = getReqUlt(redBall.type);
+        ctx.fillStyle = '#444'; 
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(`ULTIMATE:${redBall.ultStack} / ${redReq}`, 30, 672);
+        
+        ctx.fillStyle = '#eee';
+        ctx.fillRect(30, 680, 220, 12);
+        ctx.fillStyle = redBall.ultStack >= redReq ? '#f1c40f' : '#f39c12';
+        ctx.fillRect(30, 680, (Math.min(redBall.ultStack, redReq) / redReq) * 220, 12);
+    }
+    if(blueBall) {
+        ctx.fillStyle = '#222';
+        ctx.textAlign = 'right'; 
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(`BLUE [${blueBall.type.toUpperCase()}] HP: ${blueBall.hp.toFixed(1)}`, canvas.width - 30, 625);
+        
+        ctx.textAlign = 'left';
+        ctx.fillStyle = '#eee';
+        ctx.fillRect(canvas.width - 250, 635, 220, 18);
+        ctx.fillStyle = teamColors.blue;
+        ctx.fillRect(canvas.width - 250, 635, (blueBall.hp / blueBall.maxHp) * 220, 18);
+        
+        const blueReq = getReqUlt(blueBall.type);
+        ctx.fillStyle = '#444'; 
+        ctx.textAlign = 'right';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.fillText(`ULTIMATE:${blueBall.ultStack} / ${blueReq}`, canvas.width - 30, 672);
+        
+        ctx.textAlign = 'left'; 
+        ctx.fillStyle = '#eee';
+        ctx.fillRect(canvas.width - 250, 680, 220, 12);
+        ctx.fillStyle = blueBall.ultStack >= blueReq ? '#f1c40f' : '#f39c12';
+        ctx.fillRect(canvas.width - 250, 680, (Math.min(blueBall.ultStack, blueReq) / blueReq) * 220, 12);
+    }
+    
+    if (((redBall && redBall.hp <= 0) || (blueBall && blueBall.hp <= 0))) {
+        gameActive = false;
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'; 
+        ctx.fillRect(0, 0, canvas.width, 600);
+        ctx.font = 'bold 46px sans-serif'; 
+        ctx.textAlign = 'center';
+        
+        if (redBall.hp <= 0) {
+            ctx.fillStyle = teamColors.blue;
+            ctx.fillText('블루팀 최종 승리! 🏆', canvas.width / 2, 280);
+        } else {
+            ctx.fillStyle = teamColors.red;
+            ctx.fillText('레드팀 최종 승리! 🏆', canvas.width / 2, 280);
+        }
+        ctx.textAlign = 'left';
+        menuOverlay.style.display = 'flex';
+        startBtn.innerText = '다시 시작';
+    }
+}
+
+function startGame() {
+    const redType = document.getElementById('redCharSelect').value;
+    const blueType = document.getElementById('blueCharSelect').value;
+    
+    balls = [ 
+        new Ball(150, 300, teamColors.red, 'red', redType), 
+        new Ball(450, 300, teamColors.blue, 'blue', blueType) 
+    ];
+    
+    projectiles = [];
+    blackholes = []; 
+    customEffects = [];
+    isTimeStopped = false; 
+    timeStopOwner = null; 
+    freezeCooldownTimer = 0;
+    isGlobalGrayscale = false;
+    gameActive = true;
+    menuOverlay.style.display = 'none'; 
+    globalWarningEffectCooldown = 0;
+}
+
+function animate() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    isGlobalGrayscale = false;
+    if(gameActive) isGlobalGrayscale = balls.some(b => b.type === 'boxer' && b.boxerUltState !== 'READY');
+    ctx.filter = isGlobalGrayscale ? 'grayscale(100%)' : 'none';
+    
+    ctx.save();
+    
+    if (shakeDuration > 0) {
+        ctx.translate((Math.random()-0.5)*2*shakeIntensity, (Math.random()-0.5)*2*shakeIntensity);
+        shakeDuration--;
+    }
+    
+    if (gameActive) {
+        if (globalWarningEffectCooldown > 0) globalWarningEffectCooldown--;
+        if (freezeCooldownTimer > 0) freezeCooldownTimer--;
+        
+        if (freezeFrames > 0) { 
+            freezeFrames--;
+        } else {
+            checkCollision(balls[0], balls[1]);
+            balls.forEach(ball => { ball.update(); });
+        }
+        
+        blackholes.forEach(bh => { 
+            if (!isTimeStopped || (timeStopOwner && bh.ownerTeam === timeStopOwner.team)) bh.update(); 
+        });
+        projectiles.forEach(p => { 
+            if (!isTimeStopped || (timeStopOwner && p.ownerTeam === timeStopOwner.team)) p.update(); 
+        });
+        
+        blackholes = blackholes.filter(bh => bh.active);
+        checkProjectileCollisions();
+    }
+    
+    balls.forEach(ball => { 
+        if (ball.type === 'slash' && ball.slashDomainInstance) ball.slashDomainInstance.draw(); 
+    });
+    
+    if (isTimeStopped) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.05)';
+        ctx.fillRect(0, 0, canvas.width, 600); 
+        ctx.restore();
+    }
+    
+    blackholes.forEach(bh => bh.draw());
+    projectiles.forEach(p => p.draw());
+    balls.forEach(ball => ball.draw());
+    
+    balls.forEach(ball => {
+        if (ball.type === 'boxer' && ball.boxerUltState === 'EXPANDING' && ball.expansionWaveInstance)
+            ball.expansionWaveInstance.draw();
+    });
+    
+    customEffects.forEach((eff) => {
+        eff.life--;
+        if (eff.type === 'swordUlt') {
+            ctx.save(); 
+            ctx.strokeStyle = 'rgba(51,51,51,'+(eff.life/30)+')'; 
+            ctx.lineWidth = 15;
+            ctx.beginPath(); 
+            ctx.moveTo(0, 100); 
+            ctx.lineTo(600, 500); 
+            ctx.stroke(); 
+            ctx.restore();
+        } else if (eff.type === 'flameExplode') {
+            ctx.save(); 
+            ctx.fillStyle = 'rgba(230, 90, 10, ' + (eff.life / 30) + ')'; 
+            ctx.beginPath(); 
+            ctx.arc(eff.x, eff.y, 270 * (1 - eff.life / 30), 0, Math.PI * 2);
+            ctx.fill(); 
+            ctx.restore();
+        } else if (eff.type === 'imageSlash') {
+            ctx.save();
+            ctx.translate(eff.x, eff.y);
+            ctx.rotate(eff.angle);
+            ctx.globalAlpha = Math.min(1, eff.life / 10);
+            ctx.beginPath();
+            ctx.moveTo(150, 0);
+            ctx.lineTo(0, -3);
+            ctx.lineTo(-150, 0);
+            ctx.lineTo(0, 3);
+            ctx.closePath();
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#000000';
+            ctx.stroke();
+            ctx.restore();
+        } else if (eff.type === 'glitch') {
+            ctx.save();
+            for (let i = 0; i < 15; i++) {
+                ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255, 0, 0, 0.4)' : 'rgba(0, 255, 255, 0.4)';
+                ctx.fillRect(Math.random() * canvas.width, Math.random() * 600, Math.random() * 300, Math.random() * 50);
+            }
+            ctx.restore();
+        } else if (eff.type === 'gravitySlam') {
+            ctx.save();
+            ctx.fillStyle = `rgba(142, 68, 173, ${eff.life / 30})`;
+            ctx.fillRect(0, eff.y - 50, canvas.width, 100);
+            ctx.restore();
+        } else if (eff.type === 'meteorExplosion') {
+            ctx.save();
+            ctx.fillStyle = `rgba(231, 76, 60, ${eff.life / 45})`;
+            ctx.beginPath();
+            ctx.arc(canvas.width/2, 600, 600 * (1 - eff.life / 45), 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        } else if (eff.type === 'soulExtract') {
+            let p = 1 - (eff.life / 60);
+            let currX = eff.source.x + (eff.dest.x - eff.source.x) * p;
+            let currY = eff.source.y + (eff.dest.y - eff.source.y) * p;
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(eff.source.x, eff.source.y);
+            ctx.lineTo(currX, currY);
+            ctx.strokeStyle = '#3498db';
+            ctx.lineWidth = 10;
+            ctx.shadowColor = '#2980b9';
+            ctx.shadowBlur = 20;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(currX, currY, 20, 0, Math.PI*2);
+            ctx.fillStyle = '#ecf0f1';
+            ctx.fill();
+            ctx.restore();
+            
+            if (eff.life === 1) {
+                isTimeStopped = false;
+                timeStopOwner = null;
+                eff.source.soulMissingTimer = 900;
+                eff.dest.originalType = eff.dest.type;
+                eff.dest.type = eff.source.type;
+                eff.dest.soulExtractTimer = 900;
+                eff.dest.ultStack = eff.source.ultStack; 
+                
+                let d = eff.dest;
+                if(d.type === 'boxer') { d.boxerUltState = 'READY'; d.boxerEvasionTimer=0; }
+                else if (d.type === 'slash') { d.slashUltActive = false; }
+                else if (d.type === 'laser') { d.laserUltActive = false; }
+                else if (d.type === 'sword') { d.swordAngle=0; d.swordHitCooldown=0; }
+                else if (d.type === 'dash') { d.isDashing=false; d.dashUltActive=false; }
+                else if (d.type === 'awaken') { d.awakenState = 'NORMAL'; }
+                else if (d.type === 'time') { d.timeUltActive = false; }
+            }
+        }
+    });
+    
+    customEffects = customEffects.filter(eff => eff.life > 0);
+    ctx.filter = 'none';
+    
+    if (balls.length > 0) drawUI();
+    ctx.restore();
+    requestAnimationFrame(animate);
+}
+
+animate();
+</script>
+</body>
+</html>
